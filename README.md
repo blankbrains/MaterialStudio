@@ -109,6 +109,22 @@ docker compose down -v                # 停止并清空数据卷（下次启动�
 docker compose --env-file .env.local up --build   # 自定义配置文件名时的等价命令
 ```
 
+### 3.1.1 服务器部署（host 网络 / 端口被占用）
+
+当宿主机 Docker bridge 网络不可用（如缺少 `iptables` 二进制）或 8080 等端口已被其他服务占用时，使用 `docker-compose.host.yml` override（三容器直接使用 host 网络，容器间经 `127.0.0.1` 通信）：
+
+```bash
+cp .env.host.example .env.host      # 按需修改 FRONTEND_PORT / BACKEND_PORT（默认 3000 / 18081）与密码
+docker compose -f docker-compose.yml -f docker-compose.host.yml --env-file .env.host up --build -d
+docker compose -f docker-compose.yml -f docker-compose.host.yml --env-file .env.host ps   # 三个容器应为 healthy/Up
+curl -fsS http://127.0.0.1:18081/api/health         # {"status":"UP","db":"UP",...}
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3000/   # 200
+```
+
+- 端口约定（host 网络下是直接监听而非映射）：mysql `3306`（需宿主机空闲）、backend `BACKEND_PORT`（默认 `18081`）、frontend `FRONTEND_PORT`（默认 `3000`）。
+- `backend` 的 `HEALTHCHECK` 跟随 `SERVER_PORT`，`frontend` 的 `BACKEND_URL` 指向 `127.0.0.1:${BACKEND_PORT}`。
+- 已在服务器 `djl@172.19.138.78`（Docker 29.6.0 / Compose v5.1.4，镜像加速可用、github 不可达）实测通过：镜像构建成功（backend 733MB / frontend 277MB）、三容器 healthy、`scripts/smoke-demo.sh http://127.0.0.1:18081 local-mock-token` 全链路通过（登录→上传→提交→轮询成功→结果图→失败注入→分页→越权 404），前端 3000 的同源代理 `/api/**`、`/demo/**` 均 200。
+
 ### 3.2 本地开发（不使用容器运行应用）
 
 前置：JDK 17、Maven 3.8+、Node 20+（本机验证环境为 Node 22，兼容）、Docker（仅用于起 MySQL）。
