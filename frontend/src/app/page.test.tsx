@@ -46,6 +46,15 @@ describe("模板列表页", () => {
     expect(screen.getByRole("tab", { name: "全部" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("FE-C-19 卡片链接指向对应模板详情页", async () => {
+    listTemplates.mockResolvedValue({ categories: ["创意图片", "节日贺卡", "宠物生活"], activeCategory: null, items: ALL });
+    render(<TemplateListPage />);
+    await waitFor(() => expect(screen.getAllByTestId(/template-card-/)).toHaveLength(3));
+    expect(screen.getByRole("link", { name: /旅行明信片/ })).toHaveAttribute("href", "/templates/demo-postcard");
+    expect(screen.getByRole("link", { name: /圣诞贺卡/ })).toHaveAttribute("href", "/templates/demo-xmas-card");
+    expect(screen.getByRole("link", { name: /宠物头像贴纸/ })).toHaveAttribute("href", "/templates/demo-pet-avatar");
+  });
+
   it("FE-C-16 点击分类 Tab 以 category 参数重新请求并只渲染该分类", async () => {
     listTemplates.mockResolvedValueOnce({ categories: ["创意图片", "节日贺卡", "宠物生活"], activeCategory: null, items: ALL });
     listTemplates.mockResolvedValueOnce({ categories: ["创意图片", "节日贺卡", "宠物生活"], activeCategory: "节日贺卡", items: [ALL[1]] });

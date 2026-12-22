@@ -110,7 +110,7 @@ class TaskFlowIT extends AbstractIT {
     }
 
     @Test @Order(3)
-    @DisplayName("BE-IT-03/04/05/07 GENERATE 阶段失败：前序成功、GENERATE FAILED（自定义消息）、无 FINALIZE")
+    @DisplayName("BE-IT-04（并覆盖 03/05/07）GENERATE 阶段失败：前序成功、GENERATE FAILED（自定义消息）、无 FINALIZE")
     void generateFailureStopsSubsequentStages() throws Exception {
         setScenario("{\"failStage\":\"GENERATE\",\"failMessage\":\"显卡驱动异常（模拟）\"}");
         long a1 = uploadStart("demo-xmas-card", 0);
@@ -158,7 +158,7 @@ class TaskFlowIT extends AbstractIT {
     }
 
     @Test @Order(5)
-    @DisplayName("BE-IT-03b ASSET_CHECK 阶段失败：GENERATE/FINALIZE 均无任何日志")
+    @DisplayName("BE-IT-03 ASSET_CHECK 阶段失败：GENERATE/FINALIZE 均无任何日志")
     void assetCheckFailureStopsAll() throws Exception {
         setScenario("{\"failStage\":\"ASSET_CHECK\"}");
         long a1 = uploadStart("demo-xmas-card", 0);
@@ -246,7 +246,7 @@ class TaskFlowIT extends AbstractIT {
     }
 
     @Test @Order(9)
-    @DisplayName("BE-09 终态不可逆：成功后反复查询仍为 SUCCEEDED；种子失败任务查询仍 FAILED")
+    @DisplayName("BE-IT-09 终态不可逆：成功后反复查询仍为 SUCCEEDED；种子失败任务查询仍 FAILED")
     void terminalStateIsStable() throws Exception {
         setScenario("{\"durations\":{\"ASSET_CHECK\":10,\"GENERATE\":20,\"FINALIZE\":10}}");
         long a1 = uploadStart("demo-xmas-card", 0);

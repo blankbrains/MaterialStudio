@@ -493,7 +493,7 @@ npx vitest run src/lib/taskMerge.test.ts
 | 启动恢复（边界） | — | — | BE-IT-22 | — | — | 重启后观察中断任务为失败 |
 | 队列满（稳健性） | — | — | BE-IT-23 | — | — | 可选演示 |
 
-**统计（实际）**：后端 `mvn test` 69（单元 37 + 控制器切片 32）+ `mvn verify` 集成 24（`TaskFlowIT` 23 + `QueueOverflowIT` 1）= 93；前端 84（纯函数/store 32 + Hook 26 + 组件/页面 26）。核心断言集中在 P1~P10。实际用例编号见 §6 对应单元格；集成测试集中在 `support/AbstractIT` 子类（`@Tag("it")`），共享一个 MySQL 容器；本地无 Docker 时由 MockMvc 切片与 Hook 测试覆盖同批契约。
+**统计（实际）**：后端 `mvn test` 69（单元 37 + 控制器切片 32）+ `mvn verify` 集成 24（`TaskFlowIT` 23 + `QueueOverflowIT` 1）= 93；前端 **99**（纯函数/store 33 + Hook 27 + 组件/页面 39）。核心断言集中在 P1~P10。实际用例编号见 §6 对应单元格；集成测试集中在 `support/AbstractIT` 子类（`@Tag("it")`），共享一个 MySQL 容器；本地无 Docker 时由 MockMvc 切片与 Hook 测试覆盖同批契约。
 
 ---
 

@@ -3,7 +3,7 @@
 > 杭州小影 全栈开发笔试题（项目题 · 100 分）实现
 > **GitHub 仓库：<https://github.com/blankbrains/MaterialStudio>（公开）**
 > **验收 commit：tag `v1.0-submit`（指向本 README 所在提交，即 `main` HEAD；含 CI 通过的全部代码与文档）；核心实现提交：`1815f33`；设计文档基线：`5dedc59`（tag `v0.1-docs`）**
-> **CI 状态：`main` 分支 GitHub Actions 运行（run 51073618612 / 51072598051）三个 job 全部通过** —— backend `mvn test`(69) + `mvn verify`(含 24 条 Testcontainers 集成测试)、frontend lint/typecheck/test(84)/build、docker images build。CI 地址：<https://github.com/blankbrains/MaterialStudio/actions>
+> **CI 状态：`main` 分支 GitHub Actions 运行（run 51081998026，含 24 条集成测试）三个 job 全部通过；本地补充前端用例后为 99 个前端用例** —— backend `mvn test`(69) + `mvn verify`(含 24 条 Testcontainers 集成测试)、frontend lint/typecheck/test(99)/build、docker images build。CI 地址：<https://github.com/blankbrains/MaterialStudio/actions>
 
 一个可独立运行的「模板化素材制作」网站：浏览模板 → 上传图片素材 → 提交制作任务 → 后台异步三段处理（素材检查 → 模拟生成 → 结果整理）→ 在任务中心查看历史记录与结果。
 
@@ -160,7 +160,7 @@ mvn test -Dtest=TaskProcessorTest                         # 只跑某个测试�
 cd frontend
 npm run lint                   # ESLint（0 error / 0 warning）
 npm run typecheck              # tsc --noEmit
-npm run test -- --run          # Vitest：84 个用例（10 个文件）
+npm run test -- --run          # Vitest：99 个用例（12 个文件）
 npm run build                  # next build（standalone 输出）
 ```
 
@@ -350,11 +350,11 @@ bash scripts/smoke-demo.sh          # 需要 curl；对 http://localhost:8080 �
 | 后端单元 | `backend/src/test/.../{task,auth,upload,image,template}` | 37 | `TaskProcessorTest`：三阶段顺序、GENERATE/ASSET_CHECK/FINALIZE 失败即停且不执行后续阶段、未预期异常兜底、幂等跳过、耗时生效、队列拒绝；`MockScenarioRegistryTest`：局部合并/null 清除/校验/暂停与超时；`UploadValidatorTest`：魔数/大小/类型；JWT、限流、种子哈希、ImageIO 边界 |
 | 后端控制器切片 | `backend/src/test/.../web` | 32 | 登录 Cookie 属性、错误体与 traceId、参数校验、401/403/404/413/415 映射、模拟接口 token 与非法值、分页结构 |
 | 后端集成 | `backend/src/test/.../support/{TaskFlowIT,QueueOverflowIT}`（`@Tag("it")`，Testcontainers MySQL 8.4，共享 `AbstractIT`） | 24 | 受理立即返回且关页后完成、三阶段日志顺序/耗时/结果 PNG、失败中断（ASSET_CHECK/GENERATE/FINALIZE）与可重复注入、默认失败消息、查询只读不推进、终态不可逆、越权 404、未登录 401、上传 415/413/400/201 与落盘删除、数量/归属/模板校验、素材占用 422、缺失文件 ASSET_UNREADABLE、真实结果内容（600×400 偏红）、种子历史、分页与过滤、多任务独立且顺序执行、暂停屏障、启动恢复（真实调用 TaskRecoveryRunner）、素材引用保护 409 |
-| 前端单元 | `src/lib/*.test.ts`、`src/stores/*.test.ts` | 32 | `mergeTask` 乱序/终态不可逆/查询异常清除；`validateFile`；`taskStore` 多任务独立、queryError 不串扰 |
-| 前端 Hook | `src/hooks/*.test.ts`（fake timers） | 26 | `useTaskTracker`：无任务不轮询、未完成轮询到终态即停、多任务独立、查询异常不标失败、退避 1.5→3→5s、404 不可用、新增任务加入、卸载 abort、切换用户 epoch 丢弃迟到响应、同 tick 不重入；`useUploads`：校验/上传/替换回滚/移除/409/提交防重/失败保留 |
-| 前端组件与页面 | `src/components/*.test.tsx`、`src/app/**/page.test.tsx` | 26 | TaskCard 等待/处理中/成功/失败/查询异常/并存/重试/可访问性；ImageSlot 键盘可达与四态；列表页骨架/分类筛选/空态/失败重试；详情页要求、禁用原因、防重复提交、受理后卡片出现、404、503 保留输入、右侧记录独立 |
+| 前端单元 | `src/lib/*.test.ts`、`src/stores/*.test.ts` | 33 | `mergeTask` 乱序/终态不可逆/查询异常清除；`validateFile`；`taskStore` 多任务独立、queryError 不串扰 |
+| 前端 Hook | `src/hooks/*.test.ts`（fake timers） | 27 | `useTaskTracker`：无任务不轮询、未完成轮询到终态即停、多任务独立、查询异常不标失败、退避 1.5→3→5s、404 不可用、新增任务加入、卸载 abort、切换用户 epoch 丢弃迟到响应、同 tick 不重入；`useUploads`：校验/上传/替换回滚/移除/409/提交防重/失败保留 |
+| 前端组件与页面 | `src/components/*.test.tsx`、`src/app/**/page.test.tsx` | 39 | TaskCard 等待/处理中/成功/失败/查询异常/并存/重试/可访问性；ImageSlot 键盘可达与四态；列表页骨架/分类筛选/空态/失败重试/卡片链接；详情页要求、禁用原因、防重复提交、受理后卡片出现、404、503 保留输入、右侧记录独立；任务中心初始化合并/刷新恢复/加载失败重试/空态/筛选/分页/未登录引导；登录页演示一键登录/账号登录/失败提示/注册自动登录/切换账号清理任务容器 |
 
-- **总数**：后端 69（`mvn test`）+ 24（`mvn verify` 集成）= 93；前端 84。
+- **总数**：后端 69（`mvn test`）+ 24（`mvn verify` 集成）= 93；前端 **99**（12 个测试文件）。
 - **CI**：`.github/workflows/ci.yml`，`push`（main）与 `pull_request` 触发，三个并行 job：
   - `backend`：`mvn -B test` → `mvn -B verify`（Testcontainers 集成测试 + 打包）；
   - `frontend`：`npm ci` → `lint` → `typecheck` → `test -- --run` → `build`；
@@ -405,7 +405,7 @@ bash scripts/smoke-demo.sh          # 需要 curl；对 http://localhost:8080 �
 | 后端测试（37 单元 + 32 切片 + 24 集成） | 0.5 天 | 约 2 小时 |
 | 前端页面与组件 | 1.0 天 | 约 1.5 小时 |
 | 前端状态层与轮询 Hook | 0.5 天 | 约 1 小时 |
-| 前端测试（84 用例） | 0.5 天 | 约 1.2 小时 |
+| 前端测试（99 用例） | 0.5 天 | 约 1.5 小时 |
 | 容器化 + CI + 示例素材脚本 | 0.5 天 | 约 0.8 小时 |
 | 文档同步 + 验收 + 提交 | 0.5 天 | 约 0.5 小时 |
 | **合计** | **5.5 天** | **约 1.5 工作日（单次集中开发，含 AI 辅助）** |

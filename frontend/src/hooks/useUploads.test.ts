@@ -269,4 +269,23 @@ describe("useUploads", () => {
     expect(await p2!).toBeNull();
     expect(result.current.submitting).toBe(false);
   });
+
+  it("FE-H-26 卸载清理：上传中卸载 → abort 所有 controller 并 revoke object URL", async () => {
+    const signals: AbortSignal[] = [];
+    upload.mockImplementation(({ signal }) => {
+      if (signal) signals.push(signal);
+      return new Promise(() => undefined); // 永不 resolve，保持 uploading
+    });
+    const { result, unmount } = renderHook(() => useUploads(template));
+    act(() => {
+      void result.current.selectFile(0, png("a.png"));
+    });
+    await waitFor(() => expect(result.current.slots[0].status).toBe("uploading"));
+    expect(signals.length).toBeGreaterThanOrEqual(1);
+    expect(signals[0].aborted).toBe(false);
+
+    unmount();
+    expect(signals.every((s) => s.aborted)).toBe(true);
+    expect(URL.revokeObjectURL).toHaveBeenCalled();
+  });
 });

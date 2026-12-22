@@ -82,6 +82,26 @@ describe("mergeTask", () => {
     expect(merged.failure).toBeNull();
     expect(merged.queryError).toBeNull();
   });
+
+  it("FE-U-10 正常快照到达后清除既有 queryError（查询恢复），且不清空 failure", () => {
+    const withErr = { ...view({ status: "PROCESSING", currentStage: "ASSET_CHECK" }), queryError: { message: "服务暂时不可用", since: 1 } } as ClientTask;
+    const recovered = mergeTask(withErr, view({ status: "PROCESSING", currentStage: "GENERATE", progress: 35 }));
+    expect(recovered.queryError).toBeNull();
+    expect(recovered.currentStage).toBe("GENERATE");
+    expect(recovered.failure).toBeNull();
+
+    // 失败任务 + 查询异常：恢复快照后 failure 保留、queryError 清除
+    const failedWithErr = {
+      ...view({ status: "FAILED", currentStage: "GENERATE", failure: { stage: "GENERATE", code: "MOCK_INJECTED", message: "模拟生成失败（mock）" } }),
+      queryError: { message: "网络异常", since: 2 },
+    } as ClientTask;
+    const after = mergeTask(failedWithErr, view({
+      status: "FAILED", currentStage: "GENERATE",
+      failure: { stage: "GENERATE", code: "MOCK_INJECTED", message: "模拟生成失败（mock）" },
+    }));
+    expect(after.queryError).toBeNull();
+    expect(after.failure?.message).toBe("模拟生成失败（mock）");
+  });
 });
 
 describe("mergeSnapshot", () => {
