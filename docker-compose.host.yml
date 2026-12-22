@@ -1,0 +1,40 @@
+# 可选 override：适用于「Docker bridge 网络不可用、仅 host 网络可用」的环境（例如缺少 iptables 二进制的服务器）。
+# 用法：docker compose -f docker-compose.yml -f docker-compose.host.yml --env-file .env.host up --build -d
+# 说明：host 网络下容器间通过 127.0.0.1 通信；端口不再是映射而是直接监听。
+#   - mysql 监听 3306（需宿主机空闲）
+#   - backend 监听 BACKEND_PORT（默认 18081，避开被占用的 8080）
+#   - frontend 监听 FRONTEND_PORT（默认 3000）
+services:
+  mysql:
+    network_mode: host
+    networks: !override []
+    ports: !reset []
+    environment:
+      MYSQL_TCP_PORT: 3306
+
+  backend:
+    network_mode: host
+    networks: !override []
+    ports: !reset []
+    build:
+      network: host
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/${MYSQL_DATABASE:-material_studio}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      SERVER_PORT: ${BACKEND_PORT:-18081}
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-3000}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    network_mode: host
+    networks: !override []
+    ports: !reset []
+    build:
+      network: host
+    environment:
+      BACKEND_URL: http://127.0.0.1:${BACKEND_PORT:-18081}
+      PORT: ${FRONTEND_PORT:-3000}
+      HOSTNAME: 0.0.0.0
+    depends_on:
+      - backend
