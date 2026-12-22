@@ -1,7 +1,9 @@
 # 素材工坊 · Material Studio
 
 > 杭州小影 全栈开发笔试题（项目题 · 100 分）实现
-> **验收 commit：tag `v1.0-submit`（指向本 README 所在提交，位于历史最新）；核心实现提交：`1815f33`；设计文档基线：`5dedc59`（tag `v0.1-docs`）**
+> **GitHub 仓库：<https://github.com/blankbrains/MaterialStudio>（公开）**
+> **验收 commit：`749993f`（`main` 分支 HEAD，含 CI 通过的全部代码与文档；tag `v1.0-submit` 同步指向该提交）；核心实现提交：`1815f33`；设计文档基线：`5dedc59`（tag `v0.1-docs`）**
+> **CI 状态：`main` 分支最近一次 GitHub Actions 运行（run 51072598051）三个 job 全部通过** —— backend `mvn test`(69) + `mvn verify`(含 24 条 Testcontainers 集成测试)、frontend lint/typecheck/test(84)/build、docker images build。CI 地址：<https://github.com/blankbrains/MaterialStudio/actions>
 
 一个可独立运行的「模板化素材制作」网站：浏览模板 → 上传图片素材 → 提交制作任务 → 后台异步三段处理（素材检查 → 模拟生成 → 结果整理）→ 在任务中心查看历史记录与结果。
 
