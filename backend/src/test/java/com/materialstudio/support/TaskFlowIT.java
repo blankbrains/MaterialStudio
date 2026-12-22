@@ -47,7 +47,7 @@ class TaskFlowIT extends AbstractIT {
     // ==================== 受理与异步执行 ====================
 
     @Test @Order(1)
-    @DisplayName("BE-IT-01 受理立即返回 202 与 taskId；不轮询时后台自行完成（关页不中断）")
+    @DisplayName("BE-IT-01 受理立即返回 202 与 taskId；提交后不催办，后台线程自行完成至 SUCCEEDED（关页不中断）")
     void submitReturnsImmediately() throws Exception {
         setScenario("{\"durations\":{\"ASSET_CHECK\":50,\"GENERATE\":600,\"FINALIZE\":50}}");
         long a1 = uploadStart("demo-xmas-card", 0);
@@ -63,12 +63,11 @@ class TaskFlowIT extends AbstractIT {
         assertEquals("QUEUED", detail.get("currentStage").asText());
         assertEquals("/api/tasks/" + taskId, detail.get("statusUrl").asText());
 
-        // 不轮询，等待后台自己完成（模拟用户关闭页面）
-        Thread.sleep(1200);
-        var after = send(req("/api/tasks/" + taskId).header("Authorization", "Bearer " + token).GET());
-        JsonNode done = parse(after);
-        assertEquals("SUCCEEDED", done.get("status").asText(), "后台应独立完成: " + after.body());
+        // 不依赖固定 sleep：受理后立即返回 202，随后用轮询等待后台自行完成（模拟用户关闭页面后服务端仍继续执行）
+        JsonNode done = awaitTask(taskId, n -> terminal(n), Duration.ofSeconds(15));
+        assertEquals("SUCCEEDED", done.get("status").asText(), "后台应独立完成: " + done);
         assertEquals("DONE", done.get("currentStage").asText());
+        assertEquals("/api/files/results/" + taskId, done.get("resultUrl").asText());
     }
 
     @Test @Order(2)

@@ -2,7 +2,11 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /workspace
 COPY pom.xml .
-RUN mvn -q -B dependency:go-offline
+# Maven Central 偶发 429（共享 IP 限流）：重试 5 次、线性退避
+RUN set -e; ok=0; for i in 1 2 3 4 5; do \
+      if mvn -q -B dependency:go-offline; then ok=1; break; fi; \
+      echo "go-offline 第 $i 次失败，${i}0s 后重试"; sleep $((i * 10)); \
+    done; [ "$ok" = "1" ]
 COPY src ./src
 RUN mvn -q -B -DskipTests package
 

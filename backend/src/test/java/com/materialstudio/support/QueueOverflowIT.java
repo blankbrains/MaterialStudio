@@ -39,10 +39,10 @@ class QueueOverflowIT extends AbstractIT {
         long a3 = uploadStart(token, "demo-xmas-card", 0);
 
         long t1 = submitOne(a1);
-        Thread.sleep(150); // 等第 1 个真正进入执行（线程池单线程）
-        long t2 = submitOne(a2);
-        Thread.sleep(80);
-        long t3 = submitOne(a3);
+        // 以状态而非固定 sleep 判断「第 1 个已真正进入执行」：线程池单线程，此后 600ms 内它占用 worker
+        awaitTask(t1, n -> n.get("status").asText().equals("PROCESSING"), Duration.ofSeconds(5));
+        long t2 = submitOne(a2); // 占满唯一队列位（容量 1）
+        long t3 = submitOne(a3); // 应被拒绝
 
         // 第 3 个应被拒绝并落为 FAILED(QUEUE_OVERFLOW)
         JsonNode third = awaitTask(t3, n -> terminal(n), Duration.ofSeconds(5));
