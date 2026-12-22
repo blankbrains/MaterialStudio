@@ -97,7 +97,7 @@ public class MockScenarioController {
     private void guard(String token) {
         boolean enabled = props.mock() != null && props.mock().enabled();
         if (!enabled) {
-            throw new BizException(ErrorCode.TASK_NOT_FOUND, "Not Found");
+            throw new BizException(ErrorCode.NOT_FOUND, "资源不存在");
         }
         String expected = props.mock() == null ? null : props.mock().token();
         if (expected != null && !expected.isBlank() && !expected.equals(token)) {

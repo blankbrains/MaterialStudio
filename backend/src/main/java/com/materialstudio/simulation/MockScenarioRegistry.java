@@ -63,12 +63,11 @@ public class MockScenarioRegistry {
                     throw new IllegalArgumentException("failStage 非法: " + patch.failStage());
                 }
                 failStage = patch.failStage();
-                if (patch.failMessage() != null) {
-                    if (patch.failMessage().length() > MAX_MESSAGE_LEN) throw new IllegalArgumentException("failMessage 过长");
-                    failMessage = patch.failMessage();
-                } else if (failStage == null) {
-                    failMessage = null;
+                if (patch.failMessage() != null && patch.failMessage().length() > MAX_MESSAGE_LEN) {
+                    throw new IllegalArgumentException("failMessage 过长");
                 }
+                // failMessage 仅与 failStage 配对生效：显式给出则使用，否则(null)回落默认文案
+                failMessage = failStage == null ? null : patch.failMessage();
             }
             if (patch.pauseAtPresent()) {
                 if (patch.pauseAt() != null && !STAGES.contains(patch.pauseAt())) {

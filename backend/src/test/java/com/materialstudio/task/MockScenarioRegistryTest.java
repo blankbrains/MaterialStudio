@@ -82,10 +82,16 @@ class MockScenarioRegistryTest {
     }
 
     @Test
-    @DisplayName("显式 null 清除 failStage 与 failMessage")
+    @DisplayName("显式 null 清除 failStage 与 failMessage；再次设置 failStage 不带 message 时回落默认（null）")
     void explicitNullClearsFail() {
         registry.update(patch(null, "GENERATE", true, "x", null, false, null, false));
         assertTrue(registry.shouldFail("GENERATE"));
+        assertEquals("x", registry.current().failMessage());
+
+        // 再次设置 failStage 但不传 failMessage → 不应沿用旧的自定义消息
+        registry.update(patch(null, "ASSET_CHECK", true, null, null, false, null, false));
+        assertEquals("ASSET_CHECK", registry.current().failStage());
+        assertNull(registry.current().failMessage());
 
         registry.update(patch(null, null, true, null, null, false, null, false));
         assertNull(registry.current().failStage());

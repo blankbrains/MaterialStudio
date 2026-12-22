@@ -7,6 +7,7 @@ public enum ErrorCode {
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "请先登录"),
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "用户名或密码错误"),
     FORBIDDEN(HttpStatus.FORBIDDEN, "无权访问"),
+    NOT_FOUND(HttpStatus.NOT_FOUND, "资源不存在"),
     TEMPLATE_NOT_FOUND(HttpStatus.NOT_FOUND, "模板不存在或已下架"),
     TASK_NOT_FOUND(HttpStatus.NOT_FOUND, "任务不存在"),
     ASSET_NOT_FOUND(HttpStatus.NOT_FOUND, "素材不存在"),

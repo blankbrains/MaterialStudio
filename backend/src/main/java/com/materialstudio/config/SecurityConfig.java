@@ -3,6 +3,7 @@ package com.materialstudio.config;
 import com.materialstudio.auth.JwtAuthFilter;
 import com.materialstudio.common.ErrorCode;
 import com.materialstudio.common.ErrorResponse;
+import com.materialstudio.common.TraceIdFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -66,7 +67,8 @@ public class SecurityConfig {
         res.setStatus(status);
         res.setContentType(MediaType.APPLICATION_JSON_VALUE);
         res.setCharacterEncoding("UTF-8");
-        objectMapper.writeValue(res.getWriter(), ErrorResponse.of(code.name(), code.defaultMessage(), "-"));
+        String traceId = org.slf4j.MDC.get(TraceIdFilter.TRACE_ID);
+        objectMapper.writeValue(res.getWriter(), ErrorResponse.of(code.name(), code.defaultMessage(), traceId == null ? "-" : traceId));
     }
 
     @Bean

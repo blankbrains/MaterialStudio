@@ -35,8 +35,10 @@ public class TaskRecoveryRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (!"mark-failed".equalsIgnoreCase(props.task().recoveryOnStartup())) {
-            log.info("启动恢复策略为 {}，跳过 mark-failed 处理", props.task().recoveryOnStartup());
+        String strategy = props.task().recoveryOnStartup();
+        if (!"mark-failed".equalsIgnoreCase(strategy)) {
+            // off：不处理（离线/无库启动验证时可用）；resume：预留未实现，同样跳过
+            log.info("启动恢复策略为 {}，跳过 mark-failed 处理", strategy);
             return;
         }
         var unfinished = taskMapper.findUnfinished();

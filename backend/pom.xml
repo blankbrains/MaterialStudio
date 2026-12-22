@@ -120,7 +120,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <excludedGroups>it</excludedGroups>
-                    <argLine>-Djava.io.tmpdir=${project.build.directory}/tmp -XX:+EnableDynamicAgentLoading</argLine>
+                    <argLine>-Djava.io.tmpdir=${project.build.directory} -XX:+EnableDynamicAgentLoading</argLine>
                 </configuration>
             </plugin>
             <plugin>

@@ -30,8 +30,12 @@ export interface UseUploads {
  * idle -> uploading -> uploaded / error(上传) ；选择文件校验失败直接 error(校验)
  * 支撑：替换、移除、重试、提交中防重复、卸载时 abort 与 revoke。
  */
+function idleSlots(count: number): SlotState[] {
+  return Array.from({ length: count }, () => ({ status: "idle" }) as SlotState);
+}
+
 export function useUploads(template: TemplateDetail | null): UseUploads {
-  const [slots, setSlots] = useState<SlotState[]>([]);
+  const [slots, setSlots] = useState<SlotState[]>(() => idleSlots(template?.requiredImageCount ?? 0));
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
@@ -41,10 +45,15 @@ export function useUploads(template: TemplateDetail | null): UseUploads {
     slotsRef.current = slots;
   }, [slots]);
 
-  useEffect(() => {
-    if (!template) return;
-    setSlots(Array.from({ length: template.requiredImageCount }, () => ({ status: "idle" }) as SlotState));
-  }, [template?.id, template?.requiredImageCount]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 模板 id/槽位数变化时在渲染期同步重建槽位（避免模板加载后出现一帧空槽位）
+  const templateKey = template ? `${template.id}:${template.requiredImageCount}` : "";
+  const prevKeyRef = useRef(templateKey);
+  if (prevKeyRef.current !== templateKey) {
+    prevKeyRef.current = templateKey;
+    const next = idleSlots(template?.requiredImageCount ?? 0);
+    slotsRef.current = next;
+    setSlots(next);
+  }
 
   // 卸载清理：中止所有上传中请求，释放 object URL
   useEffect(() => {
