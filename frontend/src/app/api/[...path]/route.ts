@@ -1,15 +1,31 @@
-// 保留此目录：BFF 可选实现
 import { NextRequest } from "next/server";
 
 /**
- * 可选 BFF：把 /api/v1/** 显式转发到 Java 后端 /api/**。
- * 默认链路：next.config.ts 的 rewrite 将 /api/** 直接代理到 BACKEND_URL/api/**（同源 Cookie 透传），
- * 该 Route Handler 保留为等价的手动代理实现，便于在不依赖 rewrite 的环境（如自建网关）中替换使用。
+ * 同源 BFF（运行时读取 BACKEND_URL）：
+ * 浏览器请求 /api/** → 本 Route Handler → 转发到 Java 后端 ${BACKEND_URL}/api/**。
+ *
+ * 为什么不用 next.config.ts 的 rewrites 做代理：rewrites 的目标在 `next build` 时固化，
+ * Docker 构建阶段拿不到运行时的容器内主机名（backend），镜像内会错误地指向 localhost。
+ * Route Handler 在 Node 运行时读取 BACKEND_URL，`docker compose` 改环境变量即可生效。
+ * 本 Handler 只做透传（Cookie / multipart / Set-Cookie / 状态码），不包含任何业务逻辑与持久化。
  */
 const BACKEND = process.env.BACKEND_URL ?? "http://localhost:8080";
 
-const FORWARD_REQUEST_HEADERS = ["cookie", "content-type", "accept", "authorization", "x-mock-token", "x-request-id"];
-const FORWARD_RESPONSE_HEADERS = ["content-type", "set-cookie", "cache-control", "x-trace-id", "content-disposition"];
+const FORWARD_REQUEST_HEADERS = [
+  "cookie",
+  "content-type",
+  "accept",
+  "authorization",
+  "x-mock-token",
+  "x-request-id",
+];
+const FORWARD_RESPONSE_HEADERS = [
+  "content-type",
+  "set-cookie",
+  "cache-control",
+  "x-trace-id",
+  "content-disposition",
+];
 
 async function proxy(req: NextRequest, ctx: { params: Promise<{ path: string[] }> }) {
   const { path } = await ctx.params;

@@ -70,7 +70,7 @@
 │   └── src/test/java/...         # 37 个单元/切片测试 + 13 个 Testcontainers 集成测试
 └── frontend/                     # Next.js 15 App Router
     ├── Dockerfile
-    ├── next.config.ts            # /api/** 与 /demo/** 同源转发到 Java 后端
+    ├── next.config.ts            # standalone 输出（同源代理由 route handler 在运行时读取 BACKEND_URL）
     └── src/
         ├── app/                  # page(模板列表) / templates/[id](详情) / tasks / login / account
         ├── components/           # TopNav、TemplateCard、ImageSlot、TaskCard、StatusBadge、状态组件
@@ -126,20 +126,22 @@ npm ci
 BACKEND_URL=http://localhost:8080 npm run dev             # http://localhost:3000
 ```
 
-无 Maven Wrapper 时直接用 `mvn`；Windows 下在 PowerShell / Git Bash 均可。前端默认 `BACKEND_URL=http://localhost:8080`，`next.config.ts` 会把 `/api/**`、`/demo/**` 转发过去。
+无 Maven Wrapper 时直接用 `mvn`；Windows 下在 PowerShell / Git Bash 均可。前端默认 `BACKEND_URL=http://localhost:8080`，`app/api/[...path]` 与 `app/demo/[...path]` 两个 route handler 会把 `/api/**`、`/demo/**` 转发过去（运行时读取环境变量）。
 
 ### 3.3 前后端与数据库如何连接
 
 ```
-浏览器 ──▶ localhost:3000 (Next.js)
-              ├── /api/**  ─── rewrite ──▶ http://backend:8080/api/** ──▶ Spring Boot ──▶ MySQL:3306
-              ├── /demo/** ─── rewrite ──▶ http://backend:8080/demo/**（模板封面/示例/种子结果图）
-              └── 页面 RSC/Client 渲染
+浏览器 ──▶ localhost:3000 (Next.js standalone)
+              ├── /api/**  ─▶ app/api/[...path]/route.ts（运行时读 BACKEND_URL）─▶ http://backend:8080/api/** ─▶ Spring Boot ─▶ MySQL:3306
+              ├── /demo/** ─▶ app/demo/[...path]/route.ts ─▶ http://backend:8080/demo/**（模板封面/示例/种子结果图）
+              └── 页面（/、/templates/[id]、/tasks、/login、/account）
 ```
 
-- 浏览器侧不出现后端地址与跨域：**同源 rewrite** 转发 `/api/**`，Cookie（`ms_token`）随之同源传输；前端 `fetch` 仍带 `credentials: "include"`。
-- 也可直连 Java：构建/运行时设 `NEXT_PUBLIC_API_BASE=http://localhost:8080`（后端已开 CORS 允许 `http://localhost:3000` 且 `allowCredentials`）。
-- `frontend/src/app/api/v1/[...path]/route.ts` 保留了一份可选的显式 BFF 代理实现（`/api/v1/**` → 后端 `/api/**`，透传 Cookie、multipart 与 `Set-Cookie`，后端不可达时返回 `503 UPSTREAM_UNAVAILABLE`），用于不支持 rewrite 的网关场景；默认链路走 rewrite，零额外开销。
+- 浏览器侧不出现后端地址与跨域：**同源代理**转发 `/api/**` 与 `/demo/**`，Cookie（`ms_token`）同源传输；前端 `fetch` 仍带 `credentials: "include"`。
+- 为什么用 Route Handler 而不是 `next.config.ts` rewrites：rewrites 的目标在 `next build` 时固化，Docker 构建阶段拿不到运行时的 `http://backend:8080`，镜像内会错误指向 `localhost`；Route Handler 在 Node 运行时读取 `BACKEND_URL`，`docker compose` 换环境变量立即生效（已用 standalone 产物 + `BACKEND_URL=http://localhost:8081` 实测 `/api/health`、`/api/tasks` 401、`/demo/*.png` 200、页面 200）。
+- 代理只做透传：Cookie / `Authorization` / `X-Mock-Token` / multipart / `Set-Cookie` / 状态码；后端不可达时返回 `503 {"code":"UPSTREAM_UNAVAILABLE","message":"服务暂时不可用，请稍后重试"}`。**不包含任何业务逻辑或持久化**。
+- 代理路由源码：`frontend/src/app/api/[...path]/route.ts`（`/api/**`）与 `frontend/src/app/demo/[...path]/route.ts`（`/demo/**`）。
+- 也可直连 Java：设 `NEXT_PUBLIC_API_BASE=http://localhost:8080`（后端已开 CORS 允许 `http://localhost:3000` 且 `allowCredentials`）。
 - 后端连接 MySQL 仅通过 `SPRING_DATASOURCE_URL / USERNAME / PASSWORD` 环境变量（见 §4）。
 
 ### 3.4 构建 / 测试命令
@@ -185,8 +187,8 @@ npm run build                  # next build（standalone 输出）
 | `APP_TASK_PAUSE_MAX_SECONDS` | `300` | 暂停屏障最长等待秒数 |
 | `APP_TASK_MAX_ACTIVE_PER_USER` | `20` | 单用户未完成任务上限（超限 429） |
 | `APP_SIMULATION_ASSET_CHECK_MS` / `GENERATE_MS` / `FINALIZE_MS` | `800 / 2500 / 700`（dev：500/1500/300；test：20/40/20） | 三阶段默认模拟耗时 |
-| `BACKEND_URL` | `http://backend:8080`（本地 dev 为 `http://localhost:8080`） | Next rewrite 目标 |
-| `NEXT_PUBLIC_API_BASE` | 空 | 留空 = 走同源 BFF；填 `http://localhost:8080` = 前端直连 Java |
+| `BACKEND_URL` | `http://backend:8080`（本地 dev 为 `http://localhost:8080`） | Next 同源代理目标（运行时读取） |
+| `NEXT_PUBLIC_API_BASE` | 空 | 留空 = 走同源代理（/api/** 经 route handler 到 Java）；填 `http://localhost:8080` = 前端直连 Java |
 
 ---
 
@@ -406,7 +408,7 @@ bash scripts/smoke-demo.sh          # 需要 curl；对 http://localhost:8080 �
 | 文档同步 + 验收 + 提交 | 0.5 天 | 约 0.5 小时 |
 | **合计** | **5.5 天** | **约 1.5 工作日（单次集中开发，含 AI 辅助）** |
 
-关键取舍（详见架构文档 §7 ADR）：进程内线程池 + DB 状态（不做 MQ）；默认单并发；前端 1.5s 轮询 + 退避；查询纯只读；失败用异常中断、Processor 统一落终态；重启默认 mark-failed；JWT HttpOnly Cookie + 同源 rewrite；注册/登录身份而非匿名 ID；ImageIO 合成结果；MyBatis XML + Flyway；上传状态留在页面级 Hook；种子不造 PROCESSING 任务。
+关键取舍（详见架构文档 §7 ADR）：进程内线程池 + DB 状态（不做 MQ）；默认单并发；前端 1.5s 轮询 + 退避；查询纯只读；失败用异常中断、Processor 统一落终态；重启默认 mark-failed；JWT HttpOnly Cookie + 同源代理（route handler）；注册/登录身份而非匿名 ID；ImageIO 合成结果；MyBatis XML + Flyway；上传状态留在页面级 Hook；种子不造 PROCESSING 任务。
 
 ---
 
@@ -425,13 +427,16 @@ cp .env.example .env && vi .env
 docker compose --env-file .env up --build -d
 
 # 3) 验证
-curl -fsS http://localhost:8080/api/health        # status=UP, db=UP
+curl -fsS http://localhost:8080/api/health        # {"status":"UP","db":"UP","mockEnabled":true,...}
 curl -fsS http://localhost:3000 >/dev/null && echo "frontend ok"
 docker compose ps
 
 # 4) 数据备份（升级/回滚前必做）
-docker compose exec mysql sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" material_studio' > backup-$(date +%F).sql
-docker run --rm -v hzxy_backend_storage:/data -v "$PWD":/backup alpine tar czf /backup/storage-$(date +%F).tgz /data
+# 4a) 数据库：在容器内读 $MYSQL_ROOT_PASSWORD（从 .env 或 compose 环境注入），导到当前目录
+docker compose exec -T mysql sh -c 'mysqldump -u root -p"$MYSQL_ROOT_PASSWORD" material_studio' > "backup-$(date +%F).sql"
+# 4b) 存储卷：volume 名为 <compose 项目名>_backend_storage（默认项目名 = 目录名，可用 docker volume ls 确认）
+VOL="$(docker volume ls --format '{{.Name}}' | grep -E '_backend_storage$' | head -1)"
+docker run --rm -v "$VOL":/data -v "$PWD":/backup alpine tar czf /backup/"storage-$(date +%F).tgz" -C /data .
 ```
 
 ### 11.2 回滚步骤
