@@ -29,7 +29,7 @@
 | 数据库 | MySQL | 8.4（utf8mb4_0900_ai_ci，InnoDB） |
 | 迁移 | Flyway（`flyway-core` + `flyway-mysql`） | Boot BOM（10.x） |
 | 认证 | jjwt（HS256）+ Spring Security BCrypt | 0.12.6 |
-| 后端测试 | JUnit 5 + Mockito + MockMvc + Testcontainers MySQL | 1.20.3 |
+| 后端测试 | JUnit 5 + Mockito + MockMvc + Testcontainers MySQL | 1.21.4 |
 | 容器 | Docker 多阶段构建 + Docker Compose | — |
 | CI | GitHub Actions | — |
 
@@ -67,7 +67,7 @@
 │           ├── db/migration/V1__schema.sql、V2__seed.sql
 │           ├── mapper/*.xml
 │           └── static/demo/      # 模板封面 covers、示例素材 samples、种子结果 results
-│   └── src/test/java/...         # 37 个单元/切片测试 + 13 个 Testcontainers 集成测试
+│   └── src/test/java/...         # 69 个单元/切片测试 + 24 个 Testcontainers 集成测试（23 in TaskFlowIT + 1 in QueueOverflowIT）
 └── frontend/                     # Next.js 15 App Router
     ├── Dockerfile
     ├── next.config.ts            # standalone 输出（同源代理由 route handler 在运行时读取 BACKEND_URL）
@@ -150,7 +150,7 @@ BACKEND_URL=http://localhost:8080 npm run dev             # http://localhost:300
 # ---- 后端 ----
 cd backend
 mvn test                       # 69 个：单元 37 + 控制器切片 32（不需要 Docker / MySQL）
-mvn verify                     # 追加运行 Testcontainers 集成测试 *IT（13 个，需要 Docker）
+mvn verify                     # 追加运行 Testcontainers 集成测试 *IT（24 个，需要 Docker）
 mvn -DskipTests package        # 构建可执行 jar：target/material-studio-backend-1.0.0.jar
 mvn test -Dtest=TaskProcessorTest                         # 只跑某个测试类
 
@@ -347,12 +347,12 @@ bash scripts/smoke-demo.sh          # 需要 curl；对 http://localhost:8080 �
 | --- | --- | --- | --- |
 | 后端单元 | `backend/src/test/.../{task,auth,upload,image,template}` | 37 | `TaskProcessorTest`：三阶段顺序、GENERATE/ASSET_CHECK/FINALIZE 失败即停且不执行后续阶段、未预期异常兜底、幂等跳过、耗时生效、队列拒绝；`MockScenarioRegistryTest`：局部合并/null 清除/校验/暂停与超时；`UploadValidatorTest`：魔数/大小/类型；JWT、限流、种子哈希、ImageIO 边界 |
 | 后端控制器切片 | `backend/src/test/.../web` | 32 | 登录 Cookie 属性、错误体与 traceId、参数校验、401/403/404/413/415 映射、模拟接口 token 与非法值、分页结构 |
-| 后端集成 | `backend/src/test/.../support/TaskFlowIT`（`@Tag("it")`，Testcontainers MySQL 8.4） | 13 | 受理立即返回且关页后完成、三阶段日志顺序与结果 PNG、失败中断与可重复注入、查询只读不推进、终态不可逆、越权 404、未登录 401、上传/数量/模板校验、种子历史、多任务独立、暂停屏障、分页 |
+| 后端集成 | `backend/src/test/.../support/{TaskFlowIT,QueueOverflowIT}`（`@Tag("it")`，Testcontainers MySQL 8.4，共享 `AbstractIT`） | 24 | 受理立即返回且关页后完成、三阶段日志顺序/耗时/结果 PNG、失败中断（ASSET_CHECK/GENERATE/FINALIZE）与可重复注入、默认失败消息、查询只读不推进、终态不可逆、越权 404、未登录 401、上传 415/413/400/201 与落盘删除、数量/归属/模板校验、素材占用 422、缺失文件 ASSET_UNREADABLE、真实结果内容（600×400 偏红）、种子历史、分页与过滤、多任务独立且顺序执行、暂停屏障、启动恢复（真实调用 TaskRecoveryRunner）、素材引用保护 409 |
 | 前端单元 | `src/lib/*.test.ts`、`src/stores/*.test.ts` | 32 | `mergeTask` 乱序/终态不可逆/查询异常清除；`validateFile`；`taskStore` 多任务独立、queryError 不串扰 |
 | 前端 Hook | `src/hooks/*.test.ts`（fake timers） | 26 | `useTaskTracker`：无任务不轮询、未完成轮询到终态即停、多任务独立、查询异常不标失败、退避 1.5→3→5s、404 不可用、新增任务加入、卸载 abort、切换用户 epoch 丢弃迟到响应、同 tick 不重入；`useUploads`：校验/上传/替换回滚/移除/409/提交防重/失败保留 |
 | 前端组件与页面 | `src/components/*.test.tsx`、`src/app/**/page.test.tsx` | 26 | TaskCard 等待/处理中/成功/失败/查询异常/并存/重试/可访问性；ImageSlot 键盘可达与四态；列表页骨架/分类筛选/空态/失败重试；详情页要求、禁用原因、防重复提交、受理后卡片出现、404、503 保留输入、右侧记录独立 |
 
-- **总数**：后端 69（`mvn test`）+ 13（`mvn verify` 集成）= 82；前端 84。
+- **总数**：后端 69（`mvn test`）+ 24（`mvn verify` 集成）= 93；前端 84。
 - **CI**：`.github/workflows/ci.yml`，`push`（main）与 `pull_request` 触发，三个并行 job：
   - `backend`：`mvn -B test` → `mvn -B verify`（Testcontainers 集成测试 + 打包）；
   - `frontend`：`npm ci` → `lint` → `typecheck` → `test -- --run` → `build`；
@@ -400,7 +400,7 @@ bash scripts/smoke-demo.sh          # 需要 curl；对 http://localhost:8080 �
 | 需求分析 + 4 份设计文档 | 0.5 天 | 约 0.5 小时（借助 AI 起草，逐节人工审阅调整） |
 | 后端骨架 + 认证 + Flyway | 0.5 天 | 约 1 小时 |
 | 后端上传 / 任务 / 执行器 / 模拟控制 | 1.0 天 | 约 1.5 小时 |
-| 后端测试（37 单元 + 32 切片 + 13 集成） | 0.5 天 | 约 1.5 小时 |
+| 后端测试（37 单元 + 32 切片 + 24 集成） | 0.5 天 | 约 2 小时 |
 | 前端页面与组件 | 1.0 天 | 约 1.5 小时 |
 | 前端状态层与轮询 Hook | 0.5 天 | 约 1 小时 |
 | 前端测试（84 用例） | 0.5 天 | 约 1.2 小时 |

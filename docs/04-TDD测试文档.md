@@ -36,7 +36,7 @@ flowchart TB
 
 - **不追求覆盖率数字**，但要求 §6 追踪矩阵中每条 R 与 P 命题至少 1 个失败可复现的测试。
 - 所有测试**可独立重复运行**：时间相关用可控时钟/虚拟时间；模拟耗时在 `application-test.yml` 中降到 20~60ms，或用 `MockScenarioRegistry` 显式设为 0。
-- 集成测试使用真实 MySQL 容器（与生产同引擎），不用 H2 替代（SQL 方言/唯一索引/时间精度差异）。**本机 Docker 守护进程不可用时**：`mvn test` 自动排除 `@Tag("it")`，仍覆盖核心逻辑；`mvn verify` 在 CI（ubuntu-latest 自带 Docker）执行完整 13 个集成用例。
+- 集成测试使用真实 MySQL 容器（与生产同引擎），不用 H2 替代（SQL 方言/唯一索引/时间精度差异）。**本机 Docker 守护进程不可用时**：`mvn test` 自动排除 `@Tag("it")`，仍覆盖核心逻辑；`mvn verify` 在 CI（ubuntu-latest 自带 Docker）执行完整 24 个集成用例（`TaskFlowIT` 23 + `QueueOverflowIT` 1）。
 
 ### 1.3 测试环境与配置
 | 项 | 内容 |
@@ -493,7 +493,7 @@ npx vitest run src/lib/taskMerge.test.ts
 | 启动恢复（边界） | — | — | BE-IT-22 | — | — | 重启后观察中断任务为失败 |
 | 队列满（稳健性） | — | — | BE-IT-23 | — | — | 可选演示 |
 
-**统计（实际）**：后端 `mvn test` 69（单元 37 + 控制器切片 32）+ `mvn verify` 集成 13 = 82；前端 84（纯函数/store 32 + Hook 26 + 组件/页面 26）。核心断言集中在 P1~P10。实际用例编号见 §6 对应单元格；集成测试集中在 `support/TaskFlowIT`（`@Tag("it")`），本地无 Docker 时由 MockMvc 切片与 Hook 测试覆盖同批契约。
+**统计（实际）**：后端 `mvn test` 69（单元 37 + 控制器切片 32）+ `mvn verify` 集成 24（`TaskFlowIT` 23 + `QueueOverflowIT` 1）= 93；前端 84（纯函数/store 32 + Hook 26 + 组件/页面 26）。核心断言集中在 P1~P10。实际用例编号见 §6 对应单元格；集成测试集中在 `support/AbstractIT` 子类（`@Tag("it")`），共享一个 MySQL 容器；本地无 Docker 时由 MockMvc 切片与 Hook 测试覆盖同批契约。
 
 ---
 
