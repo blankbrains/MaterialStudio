@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.materialstudio.task.mapper.TaskAssetMapper">
+    <resultMap id="taskAssetMap" type="com.materialstudio.task.model.TaskAsset">
+        <id property="id" column="id"/>
+        <result property="taskId" column="task_id"/>
+        <result property="assetId" column="asset_id"/>
+        <result property="slotIndex" column="slot_index"/>
+        <result property="sortOrder" column="sort_order"/>
+    </resultMap>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO task_asset (task_id, asset_id, slot_index, sort_order)
+        VALUES (#{taskId}, #{assetId}, #{slotIndex}, #{sortOrder})
+    </insert>
+    <select id="findByTaskId" resultMap="taskAssetMap">
+        SELECT * FROM task_asset WHERE task_id = #{taskId} ORDER BY slot_index ASC, sort_order ASC
+    </select>
+    <select id="countAssetInActiveTasks" resultType="int">
+        SELECT COUNT(*) FROM task_asset ta JOIN task t ON t.id = ta.task_id
+        WHERE ta.asset_id = #{assetId} AND t.status IN ('PENDING','PROCESSING')
+    </select>
+</mapper>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.materialstudio.template.mapper.TemplateMapper">
+    <resultMap id="templateMap" type="com.materialstudio.template.model.Template">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="category" column="category"/>
+        <result property="coverUrl" column="cover_url"/>
+        <result property="description" column="description"/>
+        <result property="requiredImageCount" column="required_image_count"/>
+        <result property="acceptedMimeTypesRaw" column="accepted_mime_types"/>
+        <result property="maxFileSizeBytes" column="max_file_size_bytes"/>
+        <result property="resultRatio" column="result_ratio"/>
+        <result property="estimatedSeconds" column="estimated_seconds"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="active" column="active"/>
+    </resultMap>
+    <resultMap id="slotMap" type="com.materialstudio.template.model.TemplateSlot">
+        <id property="id" column="id"/>
+        <result property="templateId" column="template_id"/>
+        <result property="slotIndex" column="slot_index"/>
+        <result property="label" column="label"/>
+        <result property="hint" column="hint"/>
+    </resultMap>
+
+    <select id="findActiveCategories" resultType="java.lang.String">
+        SELECT DISTINCT category FROM template WHERE active = 1 ORDER BY FIELD(category, '创意图片','节日贺卡','宠物生活','旅行风景'), category
+    </select>
+
+    <select id="findActive" resultMap="templateMap">
+        SELECT * FROM template
+        WHERE active = 1
+        <if test="category != null and category != ''">
+            AND category = #{category}
+        </if>
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="findById" resultMap="templateMap">
+        SELECT * FROM template WHERE id = #{id}
+    </select>
+
+    <select id="findSlots" resultMap="slotMap">
+        SELECT * FROM template_slot WHERE template_id = #{templateId} ORDER BY slot_index ASC
+    </select>
+</mapper>

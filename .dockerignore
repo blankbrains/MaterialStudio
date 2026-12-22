@@ -1,0 +1,9 @@
+**/node_modules
+**/.next
+**/target
+**/storage
+**/.git
+**/.env
+docker-data
+docs
+scripts

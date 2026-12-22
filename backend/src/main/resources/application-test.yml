@@ -1,0 +1,30 @@
+spring:
+  flyway:
+    clean-disabled: false
+
+app:
+  jwt:
+    secret: test-only-secret-change-me-please-32bytes
+    ttl-hours: 24
+    cookie-name: ms_token
+    cookie-secure: false
+  mock:
+    enabled: true
+    token: test-mock-token
+  task:
+    pool-size: 1
+    queue-capacity: 50
+    recovery-on-startup: mark-failed
+    pause-max-seconds: 5
+    max-active-per-user: 20
+  simulation:
+    asset-check-ms: 20
+    generate-ms: 40
+    finalize-ms: 20
+    result-width: 600
+    result-height: 400
+
+logging:
+  level:
+    com.materialstudio: INFO
+    org.flywaydb: WARN

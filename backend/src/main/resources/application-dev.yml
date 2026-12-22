@@ -1,0 +1,15 @@
+spring:
+  flyway:
+    clean-disabled: false
+
+app:
+  mock:
+    enabled: true
+  simulation:
+    asset-check-ms: 500
+    generate-ms: 1500
+    finalize-ms: 300
+
+logging:
+  level:
+    com.materialstudio: DEBUG

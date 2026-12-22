@@ -1,0 +1,22 @@
+# dependencies / build
+frontend/node_modules
+frontend/.next
+frontend/out
+frontend/coverage
+backend/target
+docker-data
+backend/storage
+*.log
+
+# env
+.env
+.env.local
+
+# ide
+.idea
+.vscode
+*.iml
+.DS_Store
+
+# workbuddy internal
+.workbuddy/

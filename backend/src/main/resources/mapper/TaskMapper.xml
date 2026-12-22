@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.materialstudio.task.mapper.TaskMapper">
+    <resultMap id="taskMap" type="com.materialstudio.task.model.Task">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="templateId" column="template_id"/>
+        <result property="status" column="status"/>
+        <result property="currentStage" column="current_stage"/>
+        <result property="promptText" column="prompt_text"/>
+        <result property="resultUrl" column="result_url"/>
+        <result property="failedStage" column="failed_stage"/>
+        <result property="failureCode" column="failure_code"/>
+        <result property="failureMessage" column="failure_message"/>
+        <result property="progress" column="progress"/>
+        <result property="version" column="version"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="startedAt" column="started_at"/>
+        <result property="finishedAt" column="finished_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="templateTitle" column="template_title"/>
+        <result property="templateCoverUrl" column="template_cover_url"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO task (user_id, template_id, status, current_stage, prompt_text, progress, version, created_at, updated_at)
+        VALUES (#{userId}, #{templateId}, #{status}, #{currentStage}, #{promptText}, 0, 0, NOW(3), NOW(3))
+    </insert>
+
+    <select id="findById" resultMap="taskMap">
+        SELECT t.*, tp.title AS template_title, tp.cover_url AS template_cover_url
+        FROM task t JOIN template tp ON tp.id = t.template_id
+        WHERE t.id = #{id}
+    </select>
+
+    <select id="findByIdAndUser" resultMap="taskMap">
+        SELECT t.*, tp.title AS template_title, tp.cover_url AS template_cover_url
+        FROM task t JOIN template tp ON tp.id = t.template_id
+        WHERE t.id = #{id} AND t.user_id = #{userId}
+    </select>
+
+    <sql id="pageWhere">
+        WHERE t.user_id = #{userId}
+        <if test="statuses != null and statuses.size() > 0">
+            AND t.status IN
+            <foreach collection="statuses" item="s" open="(" separator="," close=")">#{s}</foreach>
+        </if>
+    </sql>
+
+    <select id="findPageByUser" resultMap="taskMap">
+        SELECT t.*, tp.title AS template_title, tp.cover_url AS template_cover_url
+        FROM task t JOIN template tp ON tp.id = t.template_id
+        <include refid="pageWhere"/>
+        ORDER BY t.created_at DESC, t.id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT COUNT(*) FROM task t
+        <include refid="pageWhere"/>
+    </select>
+
+    <select id="countActiveByUser" resultType="int">
+        SELECT COUNT(*) FROM task WHERE user_id = #{userId} AND status IN ('PENDING','PROCESSING')
+    </select>
+
+    <update id="markProcessing">
+        UPDATE task
+        SET status = 'PROCESSING', current_stage = 'ASSET_CHECK', progress = 10,
+            started_at = COALESCE(started_at, NOW(3)), updated_at = NOW(3), version = version + 1
+        WHERE id = #{id} AND status = 'PENDING'
+    </update>
+
+    <update id="advanceStage">
+        UPDATE task
+        SET current_stage = #{to}, progress = #{progress}, updated_at = NOW(3), version = version + 1
+        WHERE id = #{id} AND status = 'PROCESSING' AND current_stage = #{from}
+    </update>
+
+    <update id="markSucceeded">
+        UPDATE task
+        SET status = 'SUCCEEDED', current_stage = 'DONE', result_url = #{resultUrl},
+            failed_stage = NULL, failure_code = NULL, failure_message = NULL,
+            progress = 100, finished_at = NOW(3), updated_at = NOW(3), version = version + 1
+        WHERE id = #{id} AND status = 'PROCESSING'
+    </update>
+
+    <update id="markFailed">
+        UPDATE task
+        SET status = 'FAILED', failed_stage = #{stage}, failure_code = #{code}, failure_message = #{message},
+            finished_at = NOW(3), updated_at = NOW(3), version = version + 1
+        WHERE id = #{id} AND status IN ('PENDING','PROCESSING')
+    </update>
+
+    <select id="findUnfinished" resultMap="taskMap">
+        SELECT * FROM task WHERE status IN ('PENDING','PROCESSING') ORDER BY id ASC
+    </select>
+
+    <update id="markInterrupted">
+        UPDATE task
+        SET status = 'FAILED', failed_stage = current_stage, failure_code = 'STAGE_INTERRUPTED',
+            failure_message = #{message}, finished_at = NOW(3), updated_at = NOW(3), version = version + 1
+        WHERE id = #{id} AND status IN ('PENDING','PROCESSING')
+    </update>
+</mapper>
