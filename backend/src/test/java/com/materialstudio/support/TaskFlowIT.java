@@ -209,31 +209,39 @@ class TaskFlowIT extends AbstractIT {
     // ==================== 查询只读与终态 ====================
 
     @Test @Order(8)
-    @DisplayName("BE-IT-08 查询只读：短时间高频查询不推进任务，阶段日志行数不增长")
+    @DisplayName("BE-IT-08 查询只读：任务停在模拟生成长耗时窗口内，高频查询不推进阶段、不写阶段日志")
     void queryDoesNotAdvanceTask() throws Exception {
-        setScenario("{\"durations\":{\"ASSET_CHECK\":30,\"GENERATE\":900,\"FINALIZE\":30}}");
+        // 窗口设计：ASSET_CHECK 完成后进入 GENERATE 并停留 900ms；校验必须在这个窗口内进行，
+        // 否则后台线程正常推进阶段会被误判为「查询驱动推进」。
+        setScenario("{\"durations\":{\"ASSET_CHECK\":30,\"GENERATE\":1800,\"FINALIZE\":30}}");
         long a1 = uploadStart("demo-xmas-card", 0);
         var res = json(req("/api/tasks"), "POST",
                 "{\"templateId\":\"demo-xmas-card\",\"assets\":[{\"slotIndex\":0,\"assetId\":" + a1 + "}]}", token);
         long taskId = parse(res).get("taskId").asLong();
 
-        awaitTask(taskId, n -> n.get("status").asText().equals("PROCESSING"), Duration.ofSeconds(3));
+        // 等到进入 GENERATE 且其 STARTED 日志已写入（此后后台线程在长 sleep 中，不会写任何日志）
+        awaitTask(taskId, n -> n.get("status").asText().equals("PROCESSING")
+                && n.get("currentStage").asText().equals("GENERATE")
+                && stageSeq(n).contains("GENERATE:STARTED"), Duration.ofSeconds(5));
         int logsBefore = jdbc.queryForObject("SELECT COUNT(*) FROM task_stage_log WHERE task_id = ?", Integer.class, taskId);
         String stageBefore = jdbc.queryForObject("SELECT current_stage FROM task WHERE id = ?", String.class, taskId);
+        assertEquals("GENERATE", stageBefore, "校验窗口应落在 GENERATE 长耗时段");
+        assertEquals(4, logsBefore, "CREATED + ASSET_CHECK(STARTED/SUCCEEDED) + GENERATE(STARTED) 共 4 条");
 
         long t0 = System.currentTimeMillis();
         int queries = 0;
-        while (System.currentTimeMillis() - t0 < 250) {
+        while (System.currentTimeMillis() - t0 < 300) {
             send(req("/api/tasks/" + taskId).header("Authorization", "Bearer " + token).GET());
             queries++;
         }
         int logsAfter = jdbc.queryForObject("SELECT COUNT(*) FROM task_stage_log WHERE task_id = ?", Integer.class, taskId);
         String stageAfter = jdbc.queryForObject("SELECT current_stage FROM task WHERE id = ?", String.class, taskId);
-        assertTrue(queries >= 3, "应完成多次查询");
+        assertTrue(queries >= 3, "应完成多次查询，实际 " + queries);
+        assertEquals("GENERATE", stageAfter, "查询窗口内任务应仍停留在 GENERATE（查询不应推进阶段）");
         assertEquals(logsBefore, logsAfter, "查询不应写入阶段日志");
-        assertEquals(stageBefore, stageAfter, "查询不应推进阶段");
+        assertEquals(4, logsAfter, "仍应只有 4 条日志，不应出现 GENERATE 的 SUCCEEDED");
 
-        JsonNode done = awaitTask(taskId, n -> n.get("status").asText().equals("SUCCEEDED"), Duration.ofSeconds(5));
+        JsonNode done = awaitTask(taskId, n -> n.get("status").asText().equals("SUCCEEDED"), Duration.ofSeconds(10));
         assertEquals("SUCCEEDED", done.get("status").asText());
     }
 
