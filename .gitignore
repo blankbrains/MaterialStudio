@@ -20,3 +20,6 @@ backend/storage
 
 # workbuddy internal
 .workbuddy/
+
+# submission artifacts
+submit/
