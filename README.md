@@ -2,7 +2,7 @@
 
 > 杭州小影 全栈开发笔试题（项目题 · 100 分）实现
 > **GitHub 仓库：<https://github.com/blankbrains/MaterialStudio>（公开）**
-> **验收 commit：`7271ace`（`main` 分支 HEAD，tag `v1.0-submit` 指向该提交；含 CI 通过的全部代码与文档）；核心实现提交：`1815f33`；设计文档基线：`5dedc59`（tag `v0.1-docs`）**
+> **验收 commit：`7271ace`（代码 / 测试 / CI 验证提交，tag `v1.0-submit` 指向该提交；其后的提交仅修改 README 提交说明，不改动代码与测试）；核心实现提交：`1815f33`；设计文档基线：`5dedc59`（tag `v0.1-docs`）**
 > **CI 状态：`main` 分支 GitHub Actions 运行（run 51102195985，对应 commit `7271ace`，含 24 条集成测试与 99 个前端用例）三个 job 全部通过** —— backend `mvn test`(69) + `mvn verify`(含 24 条 Testcontainers 集成测试)、frontend lint/typecheck/test(99)/build、docker images build。CI 地址：<https://github.com/blankbrains/MaterialStudio/actions>
 
 一个可独立运行的「模板化素材制作」网站：浏览模板 → 上传图片素材 → 提交制作任务 → 后台异步三段处理（素材检查 → 模拟生成 → 结果整理）→ 在任务中心查看历史记录与结果。
