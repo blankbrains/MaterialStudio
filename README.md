@@ -2,8 +2,8 @@
 
 > 杭州小影 全栈开发笔试题（项目题 · 100 分）实现
 > **GitHub 仓库：<https://github.com/blankbrains/MaterialStudio>（公开）**
-> **验收 commit：tag `v1.0-submit`（指向本 README 所在提交，即 `main` HEAD；含 CI 通过的全部代码与文档）；核心实现提交：`1815f33`；设计文档基线：`5dedc59`（tag `v0.1-docs`）**
-> **CI 状态：`main` 分支 GitHub Actions 运行（run 51084052111，含 24 条集成测试与 99 个前端用例）三个 job 全部通过** —— backend `mvn test`(69) + `mvn verify`(含 24 条 Testcontainers 集成测试)、frontend lint/typecheck/test(99)/build、docker images build。CI 地址：<https://github.com/blankbrains/MaterialStudio/actions>
+> **验收 commit：`7271ace`（`main` 分支 HEAD，tag `v1.0-submit` 指向该提交；含 CI 通过的全部代码与文档）；核心实现提交：`1815f33`；设计文档基线：`5dedc59`（tag `v0.1-docs`）**
+> **CI 状态：`main` 分支 GitHub Actions 运行（run 51102195985，对应 commit `7271ace`，含 24 条集成测试与 99 个前端用例）三个 job 全部通过** —— backend `mvn test`(69) + `mvn verify`(含 24 条 Testcontainers 集成测试)、frontend lint/typecheck/test(99)/build、docker images build。CI 地址：<https://github.com/blankbrains/MaterialStudio/actions>
 
 一个可独立运行的「模板化素材制作」网站：浏览模板 → 上传图片素材 → 提交制作任务 → 后台异步三段处理（素材检查 → 模拟生成 → 结果整理）→ 在任务中心查看历史记录与结果。
 
@@ -499,8 +499,11 @@ docker run --rm -v "$VOL":/data -v "$PWD":/backup alpine tar czf /backup/"storag
 
 ## 14. 提交信息
 
-> **实现说明**：本机 Docker 守护进程不可用（Docker Desktop 未启动且沙箱限制 WSL），因此 `docker compose up --build` 未能在本机实际执行验证；容器配置按等价步骤核对，Testcontainers 集成测试在 CI 中运行。本地以「Spring Boot 上下文离线启动（禁用 Flyway + 关闭启动恢复）→ 探针 /api/health、/demo/**、401/403/200」验证了 Web 装配与静态资源映射。
-
-- 仓库：本地目录 `杭州小影/`（`git init` 后提交，可推送至 GitHub 供读取；`git remote` 未配置）。
-- 提交历史：`chore: 初始设计文档与仓库配置骨架`（tag `v0.1-docs`）→ 实现提交（**验收 commit 见 `git log -1` / tag `v1.0-submit`**）。
-- 压缩包：如需压缩包，仅打包 `backend/ frontend/ docs/ scripts/ .github/ docker-compose.yml .env.example .gitignore .dockerignore README.md`，**不含** `node_modules/`、`.next/`、`target/`、`docs` 外的临时文件、`docker-data/`、`.git/`。
+- **提交物（二选一，已提供仓库链接）**：
+  - GitHub 仓库（公开，可直接读取）：<https://github.com/blankbrains/MaterialStudio>，验收 commit **`7271ace`**（tag `v1.0-submit`，即 `main` HEAD）。
+  - 如需压缩包：仅打包 `backend/ frontend/ docs/ scripts/ .github/ docker-compose.yml docker-compose.host.yml .env.example .env.host.example .gitignore .dockerignore README.md`，**不含** `node_modules/`、`.next/`、`target/`、`docker-data/`、`.workbuddy/`、`.git/`。
+- **提交历史**：`5dedc59`（tag `v0.1-docs`，设计文档与仓库骨架）→ `1815f33`（全栈实现）→ 测试/文档/部署适配若干提交 → **`7271ace`（验收 commit，tag `v1.0-submit`）**。
+- **验收环境验证记录**：
+  - CI（GitHub Actions，run `51102195985`，commit `7271ace`）：backend 69 单测/切片 + 24 集成（Testcontainers MySQL 8.4）、frontend lint/typecheck/99 用例/build、docker 双镜像构建，三个 job 全绿。
+  - 服务器容器运行（`djl@172.19.138.78`，Docker 29.6.0 / Compose v5.1.4）：镜像构建成功（backend 733MB / frontend 277MB）；因该机器 Docker bridge 网络不可用（缺 `iptables` 且无 sudo）改用 `docker-compose.host.yml` 的 host 网络，三容器 `mysql/backend healthy`、`frontend Up`；`/api/health` → `UP`、前端 3000 页面 200、同源代理 `/api/**` 与 `/demo/**` 均 200；`scripts/smoke-demo.sh` 全链路通过（登录→上传→提交→轮询成功→结果图→失败注入→失败任务→历史分页→越权 404）。详见 §3.1.1。
+  - 本机（Windows 开发环境）Docker 守护进程不可用，`docker compose up --build` 未在本机执行；本地完成 `mvn test`(69)、前端 99 用例/lint/tsc/build、Spring Boot 离线装配探针（`/api/health`、`/demo/**`、401/403/200）。
